@@ -1,0 +1,112 @@
+rules:
+  - id: java-jdbc-sqli-concat
+    languages: [java]
+    severity: ERROR
+    message: "SQL 注入风险：JDBC 语句存在字符串拼接"
+    pattern-either:
+      - pattern: $STMT.executeQuery($SQL + ...)
+      - pattern: $STMT.execute($SQL + ...)
+      - pattern: $STMT.executeUpdate($SQL + ...)
+
+  - id: mybatis-dollar-sqli
+    languages: [regex]
+    paths:
+      include: ["*Mapper.xml", "**/mapper/**/*.xml"]
+    severity: ERROR
+    message: "二阶/一阶 SQL 注入风险：MyBatis XML 使用了 ${} 字符串拼接，应改为 #{}"
+    pattern-regex: '\$\{[a-zA-Z0-9_.]+\}'
+
+  - id: java-cmd-injection
+    languages: [java]
+    severity: ERROR
+    message: "命令注入风险：直接执行外部系统命令"
+    pattern-either:
+      - pattern: Runtime.getRuntime().exec(...)
+      - pattern: new ProcessBuilder(...)
+
+  - id: java-xxe-unsafe
+    languages: [java]
+    severity: ERROR
+    message: "XXE 风险：XML 解析器未确认禁用外部实体"
+    pattern-either:
+      - pattern: DocumentBuilderFactory.newInstance()
+      - pattern: SAXParserFactory.newInstance()
+
+  - id: java-jdbc-conn-injection
+    languages: [java]
+    severity: ERROR
+    message: "连接字符串注入风险：动态拼接 JDBC 连接串"
+    pattern-regex: 'DriverManager\.getConnection\([^\n)]*\+[^\n)]*\)'
+
+  - id: js-dom-xss-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "客户端 DOM XSS / 代码注入风险：使用危险 HTML 注入或动态执行"
+    pattern-either:
+      - pattern: $EL.innerHTML = $VAL
+      - pattern: eval($VAL)
+      - pattern: new Function(...)
+
+  - id: vue-vhtml-xss
+    languages: [regex]
+    paths:
+      include: ["*.vue"]
+    severity: ERROR
+    message: "客户端 DOM XSS 风险：Vue 模板使用 v-html 直接渲染未过滤内容"
+    pattern-regex: '\bv-html\s*='
+
+  - id: hardcoded-secret-code
+    languages: [java, javascript, typescript]
+    severity: WARNING
+    message: "硬编码密钥/密码风险：源码中存在疑似明文密钥或口令"
+    pattern-regex: '(?i)\b(?:secretKey|appSecret|privateKey|apiKey|password)\s*=\s*"[A-Za-z0-9!@#$%^&*_\-]{8,64}"'
+
+  - id: config-hardcoded-password
+    languages: [regex]
+    paths:
+      include: ["*.yml", "*.yaml", "*.properties"]
+    severity: WARNING
+    message: "连接字符串/配置中的硬编码密码风险：请确认是否已做加密脱敏（如 ENC 密文）"
+    patterns:
+      - pattern-regex: '(?i)^\s*(?:spring\.datasource\.password|spring\.redis\.password|password|pwd)\s*[:=]\s*[^\s#\n]{4,}'
+      - pattern-not-regex: '(?:ENC\(|\$\{)'
+
+  - id: java-log-privacy-leak
+    languages: [java]
+    severity: WARNING
+    message: "侵犯隐私权风险：后台日志疑似直接输出身份证号/手机号/密码等敏感字段"
+    pattern-regex: '(?i)\b(?:log|logger)\.(?:info|debug|warn|error)\([^\n)]*(?:idCard|sfzh|phone|mobile|password|passwd)[^\n)]*\)'
+
+  - id: java-path-traversal
+    languages: [java]
+    severity: WARNING
+    message: "输入路径未规范化 / 绝对路径传输风险：文件操作存在外部路径拼接"
+    pattern-either:
+      - pattern: new File($BASE + $INPUT)
+      - pattern: Paths.get($BASE, $INPUT)
+
+  - id: redos-nested-quantifier
+    languages: [java, javascript, typescript]
+    severity: WARNING
+    message: "潜在 ReDoS 正则拒绝服务风险：正则包含嵌套量词"
+    pattern-regex: 'Pattern\.compile\("[^"\n]*[+*][^"\n]*[+*][^"\n]*"\)'
+
+  - id: cookie-httponly-disabled
+    languages: [regex]
+    paths:
+      include: ["*.java", "*.yml", "*.yaml", "*.properties", "*.xml"]
+    severity: WARNING
+    message: "配置中的 HttpOnlyCookies 风险：显式禁用了 HttpOnly 属性"
+    pattern-regex: '(?i)(?:setHttpOnly\s*\(\s*false\s*\)|http-only\s*:\s*false)'
+
+  - id: java-open-redirect
+    languages: [java]
+    severity: WARNING
+    message: "未验证的转发/重定向风险"
+    pattern: $RESP.sendRedirect($URL)
+
+  - id: java-error-exposure
+    languages: [java]
+    severity: INFO
+    message: "通过错误信息暴露的信息：直接向响应流输出异常堆栈"
+    pattern: $E.printStackTrace(...)

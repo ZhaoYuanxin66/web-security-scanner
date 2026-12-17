@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web 安全扫描统一控制台</title>
+  <style>
+    :root, [data-theme="light"] {
+      --bg: #f1f5f9;
+      --sidebar: #ffffff;
+      --card: #ffffff;
+      --card-sub: #f8fafc;
+      --border: #dbe2ea;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --term-bg: #0f172a;
+      --term-text: #e2e8f0;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --sidebar: #111827;
+      --card: #1e293b;
+      --card-sub: #162032;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-soft: rgba(59, 130, 246, 0.15);
+      --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.16);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.18);
+      --term-bg: #090d16;
+      --term-text: #cbd5e1;
+      --shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 4px 8px 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: 0.15s;
+    }
+    .nav-btn:hover {
+      background: var(--card-sub);
+      color: var(--text);
+    }
+    .nav-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: rgba(37, 99, 235, 0.25);
+    }
+    .sidebar-foot {
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .main {
+      flex: 1;
+      min-width: 0;
+      padding: 24px 32px;
+      max-width: 1280px;
+    }
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .page-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0;
+    }
+    .page-sub {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) {
+      .app { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+    }
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+    .hint.warn { color: var(--warn); font-weight: 500; }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .input-row input { flex: 1; }
+    button {
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button:hover:not(:disabled) { filter: brightness(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.danger {
+      background: var(--danger-soft);
+      border-color: rgba(220, 38, 38, 0.35);
+      color: var(--danger);
+    }
+    button.sm {
+      height: 34px;
+      padding: 0 12px;
+      font-size: 13px;
+    }
+    .engine-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 15px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .engine-card:hover { border-color: var(--primary); }
+    .engine-card input { width: 18px; height: 18px; margin-top: 3px; cursor: pointer; }
+    .engine-title { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+    .engine-desc { font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      margin-left: 6px;
+    }
+    .tag-free { background: var(--success-soft); color: var(--success); }
+    .tag-ai { background: var(--warn-soft); color: var(--warn); }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .terminal {
+      background: var(--term-bg);
+      color: var(--term-text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      height: 340px;
+      overflow-y: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .log-line { white-space: pre-wrap; word-break: break-all; }
+    .log-info { color: #60a5fa; }
+    .log-success { color: #4ade80; }
+    .log-stderr { color: #fbbf24; }
+    .log-error { color: #f87171; }
+    .log-stdout { color: #cbd5e1; }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 14px; color: var(--muted); font-weight: 600; }
+    .stat-num { font-size: 32px; font-weight: 800; margin-top: 4px; }
+    .stat-high { color: var(--danger); }
+    .stat-med { color: var(--warn); }
+    .stat-low { color: var(--primary); }
+    .stat-info { color: var(--muted); }
+    .report-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .report-link {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .report-link:hover { text-decoration: underline; }
+    .env-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 960px) { .env-grid { grid-template-columns: repeat(2, 1fr); } }
+    .env-item {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+    }
+    .env-name { font-size: 14px; font-weight: 700; }
+    .env-state { font-size: 13px; margin-top: 4px; font-weight: 600; }
+    .ok { color: var(--success); }
+    .miss { color: var(--danger); }
+    .progress-bar-wrap {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .banner-warn {
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: var(--warn-soft);
+      border: 1px solid rgba(217, 119, 6, 0.35);
+      margin-bottom: 18px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+    }
+    .banner-warn code {
+      display: block;
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fde68a;
+      font-size: 12px;
+      word-break: break-all;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .hidden { display: none !important; }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+      background: currentColor;
+    }
+    .inline-select {
+      margin-top: 8px;
+      height: 34px !important;
+      font-size: 13px !important;
+      padding: 0 10px !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon">安</div>
+          <div>安全扫描控制台</div>
+        </div>
+        <nav class="nav">
+          <button type="button" class="nav-btn active" data-view="scan" onclick="switchView('scan')">一键扫描</button>
+          <button type="button" class="nav-btn" data-view="reports" onclick="switchView('reports')">报告中心</button>
+          <button type="button" class="nav-btn" data-view="ai" onclick="switchView('ai')">AI 渗透监控</button>
+          <button type="button" class="nav-btn" data-view="settings" onclick="switchView('settings')">模型与系统设置</button>
+        </nav>
+      </div>
+      <div class="sidebar-foot">
+        <div id="miniStatus" class="hint" style="margin:0;">状态：检测中...</div>
+        <button type="button" class="sm" id="themeBtn" onclick="toggleTheme()">切换深色模式</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- 视图 1：一键扫描 -->
+      <section class="view active" id="view-scan">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">一键安全扫描</h1>
+            <div class="page-sub">选择静态源码与动态黑盒引擎，几分钟内完成零成本自查</div>
+          </div>
+          <div class="actions" style="margin-top:0;">
+            <button type="button" onclick="launchGui('zap')">启动 OWASP ZAP</button>
+            <button type="button" onclick="launchGui('yakit')">启动 Yakit</button>
+            <button type="button" onclick="launchGui('reports')">打开报告文件夹</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">1. 目标网址与源码目录</h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="targetUrl">待测系统网址（仅限测试/预发环境）</label>
+              <input type="text" id="targetUrl" placeholder="例如：http://localhost:8080 或 http://127.0.0.1:3000" />
+              <div class="hint warn">安全红线：严禁对生产环境执行高并发主动扫描；仅做静态源码扫描时可留空。</div>
+            </div>
+            <div class="field">
+              <label for="cookie">登录态 Cookie（可选）</label>
+              <input type="text" id="cookie" placeholder="如系统需登录，可从浏览器 F12 复制 Cookie 粘贴至此" />
+              <div class="hint">带登录态扫描可覆盖更多内部业务接口。</div>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="sourceDir">项目源码目录（静态源码审计 / Shannon AI 渗透使用）</label>
+            <div class="input-row">
+              <input type="text" id="sourceDir" placeholder="请选择项目根目录或后端目录" />
+              <button type="button" id="pickDirBtn" onclick="pickFolder()">浏览选择目录</button>
+            </div>
+            <div class="hint">日常静态扫描可放心选整个总目录（已内置自动过滤 node_modules/target，几秒完成）。</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">2. 选择扫描引擎</h2>
+          <div class="grid-2">
+            <label class="engine-card">
+              <input type="checkbox" id="chkStatic" checked />
+              <div style="flex:1;">
+                <div class="engine-title">静态源码审计 <span class="tag tag-free">可选官方 Semgrep / 免 Docker 轻量版</span></div>
+                <div class="engine-desc">覆盖 MyBatis 拼接 SQL 注入、硬编码密码、日志隐私泄露、ReDoS、v-html XSS 等 15 类源码缺陷。</div>
+                <select id="scanStaticEngineSelect" class="inline-select" onclick="event.stopPropagation()" onchange="onStaticEngineChange(this.value)">
+                  <option value="builtin">内置轻量正则版（免 Docker · 1–3 秒完成）</option>
+                  <option value="docker-semgrep">官方开源 Semgrep（AST 语法树 · 需 Docker · 约 15 秒）</option>
+                </select>
+              </div>
+            </label>
+            <label class="engine-card">
+              <input type="checkbox" id="chkNuclei" checked />
+              <div>
+                <div class="engine-title">Nuclei 暴露面扫描 <span class="tag tag-free">免费 · 3 分钟</span></div>
+                <div class="engine-desc">快速排查中间件版本暴露（如 Nginx）、缺失 HSTS/X-Frame-Options 等安全头与已知高危 CVE。</div>
+              </div>
+            </label>
+            <label class="engine-card">
+              <input type="checkbox" id="chkRadXray" checked />
+              <div>
+                <div class="engine-title">长亭 rad + xray 黑盒漏扫 <span class="tag tag-free">免费 · 约 5 分钟</span></div>
+                <div class="engine-desc">驱动 Edge 浏览器动态爬取 Vue/SPA 路由，自动探测 SQL 注入、XSS、SSRF、命令执行等漏洞。</div>
+              </div>
+            </label>
+            <label class="engine-card">
+              <input type="checkbox" id="chkShannon" />
+              <div>
+                <div class="engine-title">Shannon AI 深度渗透 <span class="tag tag-ai">需 Docker · 耗 Token</span></div>
+                <div class="engine-desc">源码+网址联动打真实 PoC，“无实证不报告”（耗时约 30 分钟，建议仅在发版前开启；模型在“设置”中配置）。</div>
+              </div>
+            </label>
+          </div>
+          <div class="actions">
+            <button type="button" class="primary" id="startBtn" onclick="startScan(false)">开始联动扫描</button>
+            <button type="button" class="danger" id="stopBtn" onclick="stopScan()" disabled>停止扫描</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>3. 实时执行日志</span>
+            <button type="button" class="sm" onclick="clearLogs()">清空日志</button>
+          </h2>
+          <div class="terminal" id="logBox">
+            <div class="log-line log-info">控制台已就绪。点击「开始联动扫描」即可在下方实时查看进度。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 2：报告中心 -->
+      <section class="view" id="view-reports">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">报告中心</h1>
+            <div class="page-sub">零 AI 费用、毫秒级合并去重并按「高危 / 中危 / 低危 / 信息」输出中文报表</div>
+          </div>
+          <div class="actions" style="margin-top:0;">
+            <button type="button" class="primary" id="summarizeBtn" onclick="summarizeReports()">一键生成中文综合汇总报告</button>
+            <button type="button" onclick="loadReports()">刷新列表</button>
+          </div>
+        </div>
+
+        <div class="grid-4" id="summaryCards">
+          <div class="stat-card"><div class="stat-label">高危漏洞</div><div class="stat-num stat-high" id="cntHigh">-</div></div>
+          <div class="stat-card"><div class="stat-label">中危漏洞</div><div class="stat-num stat-med" id="cntMed">-</div></div>
+          <div class="stat-card"><div class="stat-label">低危漏洞</div><div class="stat-num stat-low" id="cntLow">-</div></div>
+          <div class="stat-card"><div class="stat-label">信息提示</div><div class="stat-num stat-info" id="cntInfo">-</div></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>历史扫描报告（reports\）</span>
+            <span class="hint" style="margin:0;">不勾选则自动合并各引擎最新报告；勾选则只汇总所选报告</span>
+          </h2>
+          <div id="reportsBox">
+            <div class="hint">正在加载报告列表...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 3：AI 渗透监控 -->
+      <section class="view" id="view-ai">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Shannon AI 后台监控</h1>
+            <div class="page-sub">实时跟踪容器内多智能体渗透进度、费用及产物拉取</div>
+          </div>
+          <div class="actions" style="margin-top:0;">
+            <button type="button" onclick="refreshShannonStatus()">刷新进度</button>
+            <button type="button" onclick="syncShannonReports()">拉取报告</button>
+            <button type="button" class="danger" onclick="terminateShannon()">终止后台任务</button>
+            <a href="http://127.0.0.1:8233" target="_blank" rel="noopener"><button type="button">Temporal 看板</button></a>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">当前工作区状态</h2>
+          <div id="shannonSummary" style="font-size:15px;">正在查询...</div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="shannonProgressBar"></div></div>
+          <div class="hint" id="shannonAgentsText">智能体阶段：-</div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">后台智能体实时动态</h2>
+          <div class="terminal" id="shannonTailBox" style="height:360px;">
+            <div class="log-line log-stdout">暂无后台运行记录</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 4：模型与系统设置 -->
+      <section class="view" id="view-settings">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">模型与系统设置</h1>
+            <div class="page-sub">配置一次即加密保存至本机（webui/config.local.json），无需每次重填</div>
+          </div>
+          <button type="button" onclick="refreshStatus()">刷新环境检测</button>
+        </div>
+
+        <div class="banner-warn" id="wslNodeAlert">
+          <div>
+            <strong>提示：</strong>WSL2 Ubuntu 尚未检测到 Node 22+（仅 Shannon AI 渗透需要）。在 Ubuntu 终端执行以下命令一键安装：
+            <code id="nvmCmd">mkdir -p ~/.local && curl -fSL https://npmmirror.com/mirrors/node/latest-v22.x/node-v22.20.0-linux-x64.tar.xz | tar -xJ -C ~/.local && mv ~/.local/node-v22.20.0-linux-x64 ~/.local/node && echo 'export PATH="$HOME/.local/node/bin:$PATH"' >> ~/.bashrc && export PATH="$HOME/.local/node/bin:$PATH" && npm config set registry https://registry.npmmirror.com && node -v</code>
+          </div>
+          <button type="button" onclick="copyNvmCmd()">复制命令</button>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">AI 模型配置（仅在启用 Shannon AI 渗透时使用）</h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="providerSelect">AI 供应商与模型</label>
+              <select id="providerSelect" onchange="onProviderChange()">
+                <option value="deepseek|deepseek-chat|https://api.deepseek.com/v1">DeepSeek - deepseek-chat（推荐，性价比高）</option>
+                <option value="deepseek|deepseek-reasoner|https://api.deepseek.com/v1">DeepSeek - deepseek-reasoner（深度推理）</option>
+                <option value="anthropic|claude-sonnet-4-6|">Anthropic - claude-sonnet-4-6</option>
+                <option value="openai|gpt-5.4|">OpenAI - gpt-5.4</option>
+                <option value="custom||">自定义 OpenAI 兼容中转接口</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="staticEngineSelect">静态源码扫描引擎模式</label>
+              <select id="staticEngineSelect" onchange="onStaticEngineChange(this.value)">
+                <option value="builtin">内置轻量正则版（免 Docker，1–3 秒完成）</option>
+                <option value="docker-semgrep">官方开源 Semgrep AST 引擎（需启动 Docker Desktop）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field hidden" id="customModelBox">
+            <label>自定义接口 Base URL 与模型 ID</label>
+            <div class="input-row">
+              <input type="text" id="customBaseUrl" placeholder="https://api.example.com/v1" />
+              <input type="text" id="customModelId" placeholder="模型 ID，如 qwen-max" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="apiKey">API Key <span id="keySavedBadge" class="hint" style="display:inline;margin-left:8px;"></span></label>
+            <div class="input-row">
+              <input type="password" id="apiKey" placeholder="输入新的 API Key（留空则继续沿用本机已加密保存的密钥）" autocomplete="off" />
+              <button type="button" onclick="toggleKey()">显示/隐藏</button>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="primary" onclick="saveSettings()">保存配置到本机</button>
+            <button type="button" id="validateBtn" onclick="startScan(true)">验证 AI 模型连通性</button>
+            <button type="button" class="danger" onclick="clearSavedKey()">清除已存密钥</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">本地运行环境健康检查</h2>
+          <div class="env-grid" id="envGrid">
+            <div class="hint">正在检查环境...</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const CSRF_TOKEN = '__CSRF_TOKEN__';
+    let currentTheme = 'light';
+
+    async function apiPost(url, data) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
+        body: JSON.stringify(data || {})
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || '请求失败');
+      return json;
+    }
+
+    function switchView(name) {
+      document.querySelectorAll('.view').forEach((el) => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach((el) => el.classList.remove('active'));
+      document.getElementById(`view-${name}`)?.classList.add('active');
+      document.querySelector(`.nav-btn[data-view="${name}"]`)?.classList.add('active');
+      if (name === 'reports') loadReports();
+      if (name === 'ai') refreshShannonStatus();
+      if (name === 'settings') refreshStatus();
+    }
+
+    function applyTheme(theme) {
+      currentTheme = theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      document.getElementById('themeBtn').textContent = currentTheme === 'dark' ? '切换浅色模式' : '切换深色模式';
+    }
+
+    async function toggleTheme() {
+      const next = currentTheme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try {
+        await apiPost('/api/config', { theme: next });
+      } catch {}
+    }
+
+    function appendLog(level, message) {
+      const box = document.getElementById('logBox');
+      const div = document.createElement('div');
+      div.className = `log-line log-${level || 'stdout'}`;
+      div.textContent = message;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearLogs() {
+      document.getElementById('logBox').innerHTML = '';
+    }
+
+    function setRunningState(running) {
+      document.getElementById('startBtn').disabled = running;
+      document.getElementById('validateBtn').disabled = running;
+      document.getElementById('stopBtn').disabled = !running;
+      document.getElementById('miniStatus').textContent = running ? '状态：正在扫描中' : '状态：空闲就绪';
+    }
+
+    async function onStaticEngineChange(val) {
+      document.getElementById('scanStaticEngineSelect').value = val;
+      document.getElementById('staticEngineSelect').value = val;
+      try {
+        await apiPost('/api/config', { staticEngine: val });
+      } catch {}
+    }
+
+    async function loadConfig() {
+      try {
+        const cfg = await (await fetch('/api/config')).json();
+        if (cfg.targetUrl) document.getElementById('targetUrl').value = cfg.targetUrl;
+        if (cfg.sourceDir) document.getElementById('sourceDir').value = cfg.sourceDir;
+        if (cfg.staticEngine) {
+          document.getElementById('staticEngineSelect').value = cfg.staticEngine;
+          document.getElementById('scanStaticEngineSelect').value = cfg.staticEngine;
+        }
+        applyTheme(cfg.theme || 'light');
+
+        const sel = document.getElementById('providerSelect');
+        const targetVal = `${cfg.provider}|${cfg.modelId}|${cfg.baseUrl || ''}`;
+        const matched = Array.from(sel.options).some((o) => o.value === targetVal);
+        if (matched) {
+          sel.value = targetVal;
+        } else if (cfg.provider === 'custom') {
+          sel.value = 'custom||';
+          document.getElementById('customBaseUrl').value = cfg.baseUrl || '';
+          document.getElementById('customModelId').value = cfg.modelId || '';
+        }
+        onProviderChange();
+
+        const badge = document.getElementById('keySavedBadge');
+        badge.textContent = cfg.hasApiKey ? `（已加密保存：${cfg.apiKeyMasked}）` : '（尚未保存密钥）';
+      } catch (e) {
+        appendLog('error', `加载本机配置失败: ${e.message}`);
+      }
+    }
+
+    function getModelPayload() {
+      const [provider, presetModel, presetBase] = document.getElementById('providerSelect').value.split('|');
+      const isCustom = provider === 'custom';
+      return {
+        provider,
+        modelId: isCustom ? document.getElementById('customModelId').value.trim() : presetModel,
+        baseUrl: isCustom ? document.getElementById('customBaseUrl').value.trim() : presetBase
+      };
+    }
+
+    async function saveSettings() {
+      const m = getModelPayload();
+      const apiKey = document.getElementById('apiKey').value.trim();
+      try {
+        const saved = await apiPost('/api/config', {
+          targetUrl: document.getElementById('targetUrl').value,
+          sourceDir: document.getElementById('sourceDir').value,
+          staticEngine: document.getElementById('staticEngineSelect').value,
+          provider: m.provider,
+          modelId: m.modelId,
+          baseUrl: m.baseUrl,
+          apiKey
+        });
+        document.getElementById('apiKey').value = '';
+        const badge = document.getElementById('keySavedBadge');
+        badge.textContent = saved.hasApiKey ? `（已加密保存：${saved.apiKeyMasked}）` : '（尚未保存密钥）';
+        alert('配置已保存至本机（config.local.json）！下次启动将自动加载。');
+      } catch (e) {
+        alert(`保存失败: ${e.message}`);
+      }
+    }
+
+    async function clearSavedKey() {
+      if (!confirm('确定要清除本机已保存的 API Key 吗？')) return;
+      try {
+        await apiPost('/api/config', { clearApiKey: true });
+        document.getElementById('apiKey').value = '';
+        document.getElementById('keySavedBadge').textContent = '（尚未保存密钥）';
+      } catch (e) {
+        alert(`清除失败: ${e.message}`);
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const data = await (await fetch('/api/status')).json();
+        const t = data.tools;
+        const rows = [
+          ['内置静态引擎 (免 Docker)', t.staticBuiltin, '已就绪'],
+          ['Nuclei 漏扫', t.nuclei, t.nuclei ? '已就绪' : '未解压'],
+          ['长亭 xray', t.xray, t.xray ? '已就绪' : '未解压'],
+          ['长亭 rad 爬虫', t.rad, t.rad ? '已就绪' : '未解压'],
+          ['OWASP ZAP', t.zap, t.zap ? '已安装' : '可选未装'],
+          ['Yakit 代理', t.yakit, t.yakit ? '已安装' : '可选未装'],
+          ['Docker Desktop', t.docker, t.docker ? `v${t.dockerVersion}` : '未启动（仅 AI/Semgrep 需要）'],
+          ['WSL2 Node 22+', t.wslNode, t.wslNode ? t.wslNodeVersion : '未安装（仅 Shannon 需要）']
+        ];
+        document.getElementById('envGrid').innerHTML = rows.map(([name, ok, desc]) => `
+          <div class="env-item">
+            <div class="env-name">${name}</div>
+            <div class="env-state ${ok ? 'ok' : 'miss'}"><span class="dot"></span>${desc}</div>
+          </div>
+        `).join('');
+        document.getElementById('wslNodeAlert').style.display = t.wslNode ? 'none' : 'flex';
+        setRunningState(data.running);
+
+        if (data.latestSummaryCounts) {
+          document.getElementById('cntHigh').textContent = data.latestSummaryCounts['高危'];
+          document.getElementById('cntMed').textContent = data.latestSummaryCounts['中危'];
+          document.getElementById('cntLow').textContent = data.latestSummaryCounts['低危'];
+          document.getElementById('cntInfo').textContent = data.latestSummaryCounts['信息'];
+        }
+      } catch (e) {
+        appendLog('error', `状态检测失败: ${e.message}`);
+      }
+    }
+
+    async function loadReports() {
+      try {
+        const data = await (await fetch('/api/reports')).json();
+        const box = document.getElementById('reportsBox');
+        if (!data.reports || data.reports.length === 0) {
+          box.innerHTML = '<div class="hint">暂无扫描报告，运行完成后将自动出现在此处。</div>';
+          return;
+        }
+        box.innerHTML = data.reports.map((r) => {
+          const kb = (r.size / 1024).toFixed(1);
+          const time = new Date(r.mtime).toLocaleString('zh-CN');
+          const safeHref = `/api/reports/${encodeURIComponent(r.name)}`;
+          return `
+            <div class="report-row">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <input type="checkbox" class="report-chk" value="${r.name}" style="width:17px;height:17px;" />
+                <div>
+                  <a class="report-link" href="${safeHref}" target="_blank" rel="noopener">${r.name}</a>
+                  <div class="hint" style="margin:0;">${kb} KB · ${time}</div>
+                </div>
+              </div>
+              <a class="report-link" href="${safeHref}" target="_blank" rel="noopener"><button type="button" class="sm">预览报表</button></a>
+            </div>
+          `;
+        }).join('');
+        refreshStatus();
+      } catch (e) {
+        appendLog('error', `加载报告列表失败: ${e.message}`);
+      }
+    }
+
+    async function refreshShannonStatus() {
+      try {
+        const data = await (await fetch('/api/shannon/status')).json();
+        const sumEl = document.getElementById('shannonSummary');
+        const agentsEl = document.getElementById('shannonAgentsText');
+        const barEl = document.getElementById('shannonProgressBar');
+        const tailEl = document.getElementById('shannonTailBox');
+        if (!data.found) {
+          sumEl.textContent = '暂无 Shannon AI 后台渗透任务记录。';
+          barEl.style.width = '0%';
+          return;
+        }
+        const statusMap = { 'in-progress': '运行中', running: '运行中', completed: '已完成', failed: '已失败' };
+        const stText = statusMap[data.status] || data.status;
+        const sec = data.durationMs ? `${(data.durationMs / 1000).toFixed(0)}s` : '计算中';
+        const cost = typeof data.costUsd === 'number' ? `\$${data.costUsd.toFixed(4)}` : '\$0';
+        const agentsDone = (data.startedAgents || []).length;
+        const agentsTotal = (data.expectedAgents || []).length || 13;
+        const pct = data.status === 'completed' ? 100 : Math.min(95, Math.round((agentsDone / agentsTotal) * 100));
+        barEl.style.width = `${pct}%`;
+
+        const delivNames = (data.deliverables || []).map((d) => d.name).join(', ') || '暂未生成';
+        sumEl.innerHTML = `<strong>${stText}</strong> · 工作区：<code>${data.id}</code> · 耗时：${sec} · 费用：${cost} · 产物：${delivNames}`;
+        agentsEl.textContent = `智能体阶段进度：${agentsDone}/${agentsTotal}（${(data.startedAgents || []).join(' → ') || '初始化中'}）`;
+
+        const lines = data.tail || [];
+        tailEl.innerHTML = lines.length
+          ? lines.map((l) => `<div class="log-line log-stdout">${l.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`).join('')
+          : '<div class="log-line log-stdout">正在初始化智能体...</div>';
+        tailEl.scrollTop = tailEl.scrollHeight;
+      } catch (e) {
+        document.getElementById('shannonSummary').textContent = `状态查询失败: ${e.message}`;
+      }
+    }
+
+    async function syncShannonReports() {
+      try {
+        const res = await apiPost('/api/shannon/sync-reports', {});
+        if (res.syncedFiles && res.syncedFiles.length > 0) {
+          alert(`已同步 ${res.syncedFiles.length} 份报告到 reports/`);
+          loadReports();
+        } else {
+          alert('暂无新报告可同步（扫描完成后将自动生成）。');
+        }
+      } catch (e) {
+        alert(`同步失败: ${e.message}`);
+      }
+    }
+
+    async function terminateShannon() {
+      if (!confirm('确定要立即终止当前后台运行的 Shannon AI 渗透任务以停止消耗 Token 吗？')) return;
+      try {
+        const res = await apiPost('/api/shannon/terminate', {});
+        appendLog('error', `[Shannon] 已终止后台任务: ${res.id}`);
+        refreshShannonStatus();
+      } catch (e) {
+        alert(`终止失败: ${e.message}`);
+      }
+    }
+
+    async function summarizeReports() {
+      const btn = document.getElementById('summarizeBtn');
+      const selectedFiles = Array.from(document.querySelectorAll('.report-chk:checked')).map((el) => el.value);
+      btn.disabled = true;
+      btn.textContent = '正在汇总...';
+      try {
+        const res = await apiPost('/api/reports/summarize', {
+          targetUrl: document.getElementById('targetUrl').value,
+          sourceDir: document.getElementById('sourceDir').value,
+          selectedFiles
+        });
+        appendLog('success', `中文汇总报告已就绪：${res.htmlFile}`);
+        await loadReports();
+        window.open(`/api/reports/${encodeURIComponent(res.htmlFile)}`, '_blank', 'noopener');
+      } catch (e) {
+        alert(`生成汇总失败: ${e.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '一键生成中文综合汇总报告';
+      }
+    }
+
+    async function pickFolder() {
+      const btn = document.getElementById('pickDirBtn');
+      btn.disabled = true;
+      btn.textContent = '等待选择...';
+      try {
+        const res = await apiPost('/api/pick-folder', {});
+        if (res.path) document.getElementById('sourceDir').value = res.path;
+      } catch (e) {
+        appendLog('error', `打开目录选择器失败: ${e.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '浏览选择目录';
+      }
+    }
+
+    function onProviderChange() {
+      const val = document.getElementById('providerSelect').value;
+      document.getElementById('customModelBox').classList.toggle('hidden', !val.startsWith('custom|'));
+    }
+
+    function toggleKey() {
+      const inp = document.getElementById('apiKey');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    async function startScan(validateOnly) {
+      const m = getModelPayload();
+      const payload = {
+        targetUrl: document.getElementById('targetUrl').value,
+        cookie: document.getElementById('cookie').value,
+        sourceDir: document.getElementById('sourceDir').value,
+        staticEngine: document.getElementById('staticEngineSelect').value,
+        tools: {
+          staticScan: document.getElementById('chkStatic').checked,
+          nuclei: document.getElementById('chkNuclei').checked,
+          radXray: document.getElementById('chkRadXray').checked,
+          shannon: document.getElementById('chkShannon').checked
+        },
+        shannonValidateOnly: validateOnly,
+        provider: m.provider,
+        modelId: m.modelId,
+        baseUrl: m.baseUrl,
+        apiKey: document.getElementById('apiKey').value
+      };
+      try {
+        await apiPost('/api/scan/start', payload);
+        if (validateOnly) switchView('scan');
+      } catch (e) {
+        appendLog('error', `启动失败: ${e.message}`);
+        alert(`启动失败: ${e.message}`);
+      }
+    }
+
+    async function stopScan() {
+      try {
+        await apiPost('/api/scan/stop', {});
+      } catch (e) {
+        appendLog('error', `停止失败: ${e.message}`);
+      }
+    }
+
+    async function launchGui(tool) {
+      try {
+        await apiPost('/api/launch-gui', { tool });
+      } catch (e) {
+        alert(`启动失败: ${e.message}`);
+      }
+    }
+
+    function copyNvmCmd() {
+      const txt = document.getElementById('nvmCmd').textContent;
+      navigator.clipboard.writeText(txt).then(() => alert('已复制安装命令到剪贴板，请粘贴至 Ubuntu 终端运行。'));
+    }
+
+    function connectEvents() {
+      const es = new EventSource('/api/events');
+      es.addEventListener('log', (ev) => {
+        const data = JSON.parse(ev.data);
+        appendLog(data.level, data.message);
+      });
+      es.addEventListener('state', (ev) => {
+        const data = JSON.parse(ev.data);
+        setRunningState(data.running);
+      });
+      es.addEventListener('reports_updated', () => {
+        loadReports();
+      });
+    }
+
+    loadConfig().then(() => {
+      refreshStatus();
+      loadReports();
+      refreshShannonStatus();
+      setInterval(refreshShannonStatus, 8000);
+      connectEvents();
+    });
+  </script>
+</body>
+</html>

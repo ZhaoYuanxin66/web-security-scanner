@@ -1,0 +1,31 @@
+# Personal secrets, local configs & logs
+webui/config.local.json
+shannon/.env
+shannon/custom-models.json
+日志.txt
+
+# Reports, downloads & internal docs
+reports/
+downloads/
+dist_packages/
+README_部署与使用手册.md
+Web安全扫描系统使用说明与能力清单.md
+
+# Generated runtime certs, temp files & staging
+rad/rad_ca.*
+rad/rad_config.runtime.yml
+rad/tmp/
+xray/ca.*
+xray/config.yaml
+xray/module.xray.yaml
+xray/plugin.xray.yaml
+xray/xray.yaml
+semgrep/stage/
+
+# Large binaries & third-party tool packages (users run scripts/01_verify_and_extract.ps1 or use portable zip)
+zap/
+yakit/
+nuclei/
+xray/*.exe
+rad/*.exe
+shannon/
