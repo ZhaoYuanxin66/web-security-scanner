@@ -1,5 +1,6 @@
 # Personal secrets, local configs & logs
 webui/config.local.json
+webui/shannon-cost.local.json
 shannon/.env
 shannon/custom-models.json
 日志.txt

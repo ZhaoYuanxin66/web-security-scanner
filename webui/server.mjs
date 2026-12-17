@@ -13,6 +13,7 @@ const BASE_DIR = path.resolve(__dirname, '..');
 const REPORTS_DIR = path.join(BASE_DIR, 'reports');
 const SHANNON_DIR = path.join(BASE_DIR, 'shannon');
 const CONFIG_PATH = path.join(__dirname, 'config.local.json');
+const SHANNON_COST_PATH = path.join(__dirname, 'shannon-cost.local.json');
 
 function pickFirstExisting(candidates, fallback = '') {
   for (const c of candidates) {
@@ -538,6 +539,54 @@ async function precheckOpenAICompatible(baseUrl, modelId, apiKey) {
   emitLog('success', `[Shannon] 模型直连验证通过 (${modelId})`);
 }
 
+let pendingShannonBaseline = null;
+let balanceCache = { keyHash: '', fetchedAt: 0, data: null };
+
+function readCostMap() {
+  if (!fs.existsSync(SHANNON_COST_PATH)) return {};
+  try {
+    return JSON.parse(fs.readFileSync(SHANNON_COST_PATH, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function writeCostMap(map) {
+  try {
+    fs.writeFileSync(SHANNON_COST_PATH, JSON.stringify(map, null, 2), 'utf8');
+  } catch {}
+}
+
+async function fetchDeepSeekBalance(apiKey) {
+  if (!apiKey || !apiKey.trim()) return null;
+  const keyHash = crypto.createHash('sha256').update(apiKey.trim()).digest('hex').slice(0, 16);
+  if (balanceCache.keyHash === keyHash && Date.now() - balanceCache.fetchedAt < 15000 && balanceCache.data) {
+    return balanceCache.data;
+  }
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const resp = await fetch('https://api.deepseek.com/user/balance', {
+      headers: { Authorization: `Bearer ${apiKey.trim()}` },
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    const infos = Array.isArray(json.balance_infos) ? json.balance_infos : [];
+    const pick = infos.find((x) => x.currency === 'CNY') || infos[0];
+    if (!pick) return null;
+    const data = {
+      currency: pick.currency || 'CNY',
+      totalBalance: Number(pick.total_balance || 0)
+    };
+    balanceCache = { keyHash, fetchedAt: Date.now(), data };
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 async function runShannon(params) {
   const { targetUrl, sourceDir, shannonValidateOnly, provider, modelId, baseUrl, apiKey } = params;
   if (!apiKey || !apiKey.trim()) {
@@ -583,6 +632,12 @@ async function runShannon(params) {
   const prepCmds = [];
   let effectiveRepo = wslRepo;
   if (!shannonValidateOnly) {
+    if (provider === 'deepseek') {
+      const bal = await fetchDeepSeekBalance(apiKey);
+      if (bal) {
+        pendingShannonBaseline = { ...bal, capturedAt: Date.now() };
+      }
+    }
     emitLog('info', '[Shannon] 正在过滤编译与依赖文件并缓存纯净源码至 WSL 高速磁盘...');
     prepCmds.push(
       `rm -rf ${sq(wslStageRepo)} && mkdir -p ${sq(wslStageRepo)}`,
@@ -765,7 +820,8 @@ async function getLatestShannonStatus() {
     's = sess.get("session", {})',
     'm = sess.get("metrics", {})',
     'd = sess.get("durableScanState", {})',
-    'print(json.dumps({"found": True, "id": ws_id, "status": s.get("status", "unknown"), "webUrl": s.get("webUrl", ""), "repoPath": s.get("repoPath", ""), "createdAt": s.get("createdAt", ""), "completedAt": s.get("completedAt", ""), "durationMs": m.get("total_duration_ms", 0), "costUsd": m.get("total_cost_usd", 0), "expectedAgents": d.get("expected_agents", []), "startedAgents": agents, "deliverables": delivs, "tail": tail_lines}, ensure_ascii=False))'
+    'agents_sum = sum((a.get("cost_usd", 0) or 0) for a in (m.get("agents", {}) or {}).values() if isinstance(a, dict))',
+    'print(json.dumps({"found": True, "id": ws_id, "status": s.get("status", "unknown"), "webUrl": s.get("webUrl", ""), "repoPath": s.get("repoPath", ""), "createdAt": s.get("createdAt", ""), "completedAt": s.get("completedAt", ""), "durationMs": m.get("total_duration_ms", 0), "costUsd": m.get("total_cost_usd", 0) or agents_sum, "expectedAgents": d.get("expected_agents", []), "startedAgents": agents, "deliverables": delivs, "tail": tail_lines}, ensure_ascii=False))'
   ].join('\n');
 
   const res = await execPromise('wsl', ['-d', 'Ubuntu', '--', 'python3', '-c', pyScript], { timeout: 10000 });
@@ -779,6 +835,53 @@ async function getLatestShannonStatus() {
     return { found: false, error: '解析 Shannon 状态失败' };
   }
   if (!info.found) return info;
+
+  let liveDurationMs = Number(info.durationMs || 0);
+  const createdMs = info.createdAt ? Date.parse(info.createdAt) : 0;
+  if ((info.status === 'in-progress' || info.status === 'running') && createdMs > 0) {
+    liveDurationMs = Math.max(0, Date.now() - createdMs);
+  } else if (liveDurationMs === 0 && createdMs > 0 && info.completedAt) {
+    const endMs = Date.parse(info.completedAt);
+    if (endMs > createdMs) liveDurationMs = endMs - createdMs;
+  }
+  info.liveDurationMs = liveDurationMs;
+
+  const rawCfg = loadRawConfig();
+  const savedKey = decryptSecret(rawCfg.apiKeyEnc);
+  const billing = {
+    provider: rawCfg.provider || 'deepseek',
+    currency: 'USD',
+    currentBalance: null,
+    startBalance: null,
+    spent: Number(info.costUsd || 0),
+    agentCostUsd: Number(info.costUsd || 0),
+    isLiveBalance: false
+  };
+  if (rawCfg.provider === 'deepseek' && savedKey) {
+    const bal = await fetchDeepSeekBalance(savedKey);
+    if (bal) {
+      const costMap = readCostMap();
+      if (!costMap[info.id]) {
+        const useBaseline = (pendingShannonBaseline && (Date.now() - pendingShannonBaseline.capturedAt < 120000))
+          ? pendingShannonBaseline.totalBalance
+          : bal.totalBalance;
+        costMap[info.id] = {
+          currency: bal.currency,
+          startBalance: useBaseline,
+          recordedAt: new Date().toISOString()
+        };
+        pendingShannonBaseline = null;
+        writeCostMap(costMap);
+      }
+      const entry = costMap[info.id];
+      billing.currency = bal.currency;
+      billing.currentBalance = bal.totalBalance;
+      billing.startBalance = entry.startBalance;
+      billing.spent = Math.max(0, Number((entry.startBalance - bal.totalBalance).toFixed(4)));
+      billing.isLiveBalance = true;
+    }
+  }
+  info.billing = billing;
 
   const synced = [];
   const wslReportsDir = toWslPath(REPORTS_DIR);

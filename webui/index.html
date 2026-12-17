@@ -565,6 +565,13 @@
           </div>
         </div>
 
+        <div class="grid-4">
+          <div class="stat-card"><div class="stat-label">任务状态</div><div class="stat-num" id="shannonStateNum" style="font-size:24px;">-</div></div>
+          <div class="stat-card"><div class="stat-label">实时已耗时</div><div class="stat-num stat-low" id="shannonTimeNum" style="font-size:24px;">-</div></div>
+          <div class="stat-card"><div class="stat-label">本次实时消耗</div><div class="stat-num stat-med" id="shannonCostNum" style="font-size:24px;">-</div><div class="hint" id="shannonBalanceHint" style="margin-top:4px;"></div></div>
+          <div class="stat-card"><div class="stat-label">智能体进度</div><div class="stat-num" id="shannonProgressNum" style="font-size:24px;">-</div></div>
+        </div>
+
         <div class="card">
           <h2 class="card-title">当前工作区状态</h2>
           <div id="shannonSummary" style="font-size:15px;">正在查询...</div>
@@ -858,6 +865,24 @@
       }
     }
 
+    let shannonTimerState = { active: false, startedAtMs: 0, fixedDurationMs: 0 };
+
+    function formatDurationZh(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) return `${h}时 ${m}分 ${s}秒`;
+      if (m > 0) return `${m}分 ${s}秒`;
+      return `${s}秒`;
+    }
+
+    setInterval(() => {
+      if (shannonTimerState.active && shannonTimerState.startedAtMs > 0) {
+        document.getElementById('shannonTimeNum').textContent = formatDurationZh(Date.now() - shannonTimerState.startedAtMs);
+      }
+    }, 1000);
+
     async function refreshShannonStatus() {
       try {
         const data = await (await fetch('/api/shannon/status')).json();
@@ -865,22 +890,57 @@
         const agentsEl = document.getElementById('shannonAgentsText');
         const barEl = document.getElementById('shannonProgressBar');
         const tailEl = document.getElementById('shannonTailBox');
+        const stateNum = document.getElementById('shannonStateNum');
+        const timeNum = document.getElementById('shannonTimeNum');
+        const costNum = document.getElementById('shannonCostNum');
+        const balHint = document.getElementById('shannonBalanceHint');
+        const progNum = document.getElementById('shannonProgressNum');
+
         if (!data.found) {
+          shannonTimerState.active = false;
           sumEl.textContent = '暂无 Shannon AI 后台渗透任务记录。';
+          stateNum.textContent = '-';
+          timeNum.textContent = '-';
+          costNum.textContent = '-';
+          balHint.textContent = '';
+          progNum.textContent = '-';
           barEl.style.width = '0%';
           return;
         }
+
         const statusMap = { 'in-progress': '运行中', running: '运行中', completed: '已完成', failed: '已失败' };
         const stText = statusMap[data.status] || data.status;
-        const sec = data.durationMs ? `${(data.durationMs / 1000).toFixed(0)}s` : '计算中';
-        const cost = typeof data.costUsd === 'number' ? `\$${data.costUsd.toFixed(4)}` : '\$0';
+        const isRunning = data.status === 'in-progress' || data.status === 'running';
+        stateNum.textContent = stText;
+        stateNum.className = `stat-num ${isRunning ? 'stat-low' : (data.status === 'completed' ? 'ok' : 'stat-high')}`;
+
+        const createdMs = data.createdAt ? Date.parse(data.createdAt) : 0;
+        if (isRunning && createdMs > 0) {
+          shannonTimerState = { active: true, startedAtMs: createdMs, fixedDurationMs: 0 };
+          timeNum.textContent = formatDurationZh(Date.now() - createdMs);
+        } else {
+          shannonTimerState.active = false;
+          timeNum.textContent = formatDurationZh(data.liveDurationMs || data.durationMs || 0);
+        }
+
+        const b = data.billing || {};
+        if (b.isLiveBalance) {
+          const sym = b.currency === 'CNY' ? '¥' : '$';
+          costNum.textContent = `${sym}${Number(b.spent || 0).toFixed(4)}`;
+          balHint.textContent = `当前余额：${sym}${Number(b.currentBalance || 0).toFixed(2)}`;
+        } else {
+          costNum.textContent = `$${Number(b.spent || data.costUsd || 0).toFixed(4)}`;
+          balHint.textContent = isRunning ? '待本轮结束汇总' : '按模型回调计费';
+        }
+
         const agentsDone = (data.startedAgents || []).length;
         const agentsTotal = (data.expectedAgents || []).length || 13;
         const pct = data.status === 'completed' ? 100 : Math.min(95, Math.round((agentsDone / agentsTotal) * 100));
+        progNum.textContent = `${agentsDone} / ${agentsTotal}`;
         barEl.style.width = `${pct}%`;
 
         const delivNames = (data.deliverables || []).map((d) => d.name).join(', ') || '暂未生成';
-        sumEl.innerHTML = `<strong>${stText}</strong> · 工作区：<code>${data.id}</code> · 耗时：${sec} · 费用：${cost} · 产物：${delivNames}`;
+        sumEl.innerHTML = `工作区：<code>${data.id}</code> · 产物：${delivNames}`;
         agentsEl.textContent = `智能体阶段进度：${agentsDone}/${agentsTotal}（${(data.startedAgents || []).join(' → ') || '初始化中'}）`;
 
         const lines = data.tail || [];
