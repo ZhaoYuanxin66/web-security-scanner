@@ -577,10 +577,25 @@ async function runShannon(params) {
 
   const sq = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
   const validateFlag = shannonValidateOnly ? ' --validate-model' : '';
+  const repoBaseName = path.basename(path.resolve(sourceDir)).replace(/[^\w.\-\u4e00-\u9fa5]/g, '_') || 'repo';
+  const wslStageRepo = `/tmp/webui_shannon_src/${repoBaseName}`;
+
+  const prepCmds = [];
+  let effectiveRepo = wslRepo;
+  if (!shannonValidateOnly) {
+    emitLog('info', '[Shannon] 正在过滤编译与依赖文件并缓存纯净源码至 WSL 高速磁盘...');
+    prepCmds.push(
+      `rm -rf ${sq(wslStageRepo)} && mkdir -p ${sq(wslStageRepo)}`,
+      `tar -C ${sq(wslRepo)} --exclude=node_modules --exclude=target --exclude=dist --exclude=.git --exclude=logs --exclude=.vscode --exclude=.idea --exclude=.playwright --exclude=.shannon --exclude=build --exclude=out --exclude="*.min.js" --exclude="*.map" --exclude="*.jar" --exclude="*.class" --exclude="*.log" -cf - . | tar -C ${sq(wslStageRepo)} -xf -`
+    );
+    effectiveRepo = wslStageRepo;
+  }
+
   const bashCmd = [
     'export PATH="$HOME/.local/node/bin:$HOME/.nvm/versions/node/$(ls "$HOME/.nvm/versions/node" 2>/dev/null | sort -V | tail -n 1)/bin:$PATH"',
+    ...prepCmds,
     `cd ${sq(wslShannonDir)}`,
-    `npx --yes @keygraph/shannon@latest start -u ${sq(wslTargetUrl)} -r ${sq(wslRepo)} ${modelsConfigArg}${validateFlag}`
+    `npx --yes @keygraph/shannon@latest start -u ${sq(wslTargetUrl)} -r ${sq(effectiveRepo)} ${modelsConfigArg}${validateFlag}`
   ].join(' && ');
 
   await runSpawnStep('Shannon', 'wsl', ['-d', 'Ubuntu', '--', 'bash', '-lc', bashCmd], { env: envVars });
